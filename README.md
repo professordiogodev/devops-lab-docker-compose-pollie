@@ -2,7 +2,7 @@
 
 | | |
 |-|-|
-| **Time** | 90-105 min |
+| **Time** | 60-75 min |
 | **Cost** | free |
 | **You need** | Docker with Compose v2 ('docker compose version'), git, python3 and a terminal |
 
@@ -45,11 +45,11 @@ Last week's Pollie stack worked, and then a new colleague tried to run it. You w
 > **Your mission**
 > - Describe the whole Pollie stack in `compose.yaml`, with health checks and an honest start order
 > - Add developer conveniences that are **off** by default (Adminer, sample data) using profiles
-> - Write a development override and a production override from the same base
+> - Read, run and compare the development and production overrides (provided), and see why ports are an environment decision
 > - Prove that `down` keeps your data and that `down -v` does not
 > - Tear down everything and prove it
 
-**Time:** 90-105 min | **Cost:** free | **You need:** Docker with Compose v2, git, python3, a terminal. `./teardown.sh` removes the lab.
+**Time:** 60-75 min | **Cost:** free | **You need:** Docker with Compose v2, git, python3, a terminal. `./teardown.sh` removes the lab.
 
 <p align="center"><img src="assets/divider.svg" alt="" width="100%"></p>
 
@@ -61,7 +61,7 @@ Fork this repository, clone your fork, and run:
 ./setup.sh
 ```
 
-You get the Pollie source in `./pollie`, a `base/Dockerfile` that builds the image for the API and the worker, `nginx.conf` for the web service, `seed/seed.sh` (creates three sample polls through the API), a `.env` with the settings, and three **empty** files for you to write: `compose.yaml`, `compose.override.yaml`, `compose.prod.yaml`.
+You get the Pollie source in `./pollie`, a `base/Dockerfile` that builds the image for the API and the worker, `nginx.conf` for the web service, `seed/seed.sh` (creates three sample polls through the API), a `.env` with the settings, and three Compose files: **`compose.yaml` is empty and is yours to write** (that is the work of this lab); `compose.override.yaml` (development) and `compose.prod.yaml` (production) are **already written for you**: you read them, run them and explain them in Parts 4 and 5.
 
 <p align="center"><img src="assets/divider.svg" alt="" width="100%"></p>
 
@@ -113,7 +113,7 @@ docker compose logs -f worker
 ```
 
 <details>
-<summary>Show a skeleton with the <code>db</code> and <code>api</code> services written (you write the rest the same way)</summary>
+<summary>Show a skeleton with <code>db</code>, <code>redis</code>, <code>api</code> and <code>worker</code> written (you write <code>web</code>, <code>adminer</code> and <code>seed</code>)</summary>
 
 Everything under `x-...` is a reusable block (an *anchor*, `&name`); `*name` pastes it, and `<<: *name` merges it into a service, where keys you write next to it win. The `${...}` values come from `.env`. This part is valid Compose (`docker compose config` accepts it); the gaps are listed under it.
 
@@ -165,12 +165,36 @@ services:
       timeout: 3s
       retries: 10
 
-  # GAP 1: redis (image redis:7-alpine, backend, healthcheck: redis-cli ping, restart, logging)
-  # GAP 2: worker (<<: *pollie, command python -m pollie.worker, backend only, depends on db and redis,
-  #                its own healthcheck: the worker answers /healthz on port 9100)
-  # GAP 3: web (nginx:alpine, frontend, the two read-only mounts from last lab, depends on api being healthy,
-  #             a healthcheck, e.g. wget -qO- http://localhost/ )
-  # GAP 4: adminer (profiles: [tools]) and seed (profiles: [seed], image curlimages/curl, runs seed/seed.sh)
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    logging: *logging
+    networks: [backend]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  worker:
+    <<: *pollie
+    command: ["python", "-m", "pollie.worker"]
+    networks: [backend]
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    healthcheck:                    # the worker answers /healthz on port 9100
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:9100/healthz')"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # GAP 1: web (image nginx:alpine, frontend only, restart, logging, the two read-only mounts from last lab
+  #             (nginx.conf and pollie/web), depends on the api being healthy, and a healthcheck:
+  #             test ["CMD", "wget", "-qO-", "http://127.0.0.1/"]   <- 127.0.0.1, not localhost, inside this container)
+  # GAP 2: adminer (image adminer, profiles: [tools], backend + frontend networks, depends on db being healthy)
+  # GAP 3: seed (image curlimages/curl:8.10.1, profiles: [seed], frontend network, depends on the api being healthy,
+  #              environment API_URL=http://api:8000, mount ./seed/seed.sh and run it: entrypoint ["sh", "/seed.sh"])
 
 networks:
   frontend:
@@ -187,7 +211,10 @@ volumes:
 
 <p align="center"><img src="assets/divider.svg" alt="" width="100%"></p>
 
-## Part 3 - Break the start order
+## Part 3 (optional) - Break the start order
+
+> [!TIP]
+> This part is optional and takes about 15 minutes: skip it if your time is short (question 2 then asks you to *predict* the result instead). It is the best way to feel why `service_healthy` matters.
 
 Run this experiment twice, once with your health-based `depends_on`, once with plain "started" ordering:
 
@@ -209,9 +236,9 @@ Compare the two. What did the user see in the first seconds? What did the API lo
 
 <p align="center"><img src="assets/divider.svg" alt="" width="100%"></p>
 
-## Part 4 - Development: `compose.override.yaml`
+## Part 4 - Development: `compose.override.yaml` (provided)
 
-Compose merges `compose.override.yaml` into `compose.yaml` **automatically**. Use it for what developers want:
+Compose merges `compose.override.yaml` into `compose.yaml` **automatically**. Open it: it is already written. It adds what developers want, and nothing else:
 
 | Service | What to add |
 |---------|-------------|
@@ -220,14 +247,7 @@ Compose merges `compose.override.yaml` into `compose.yaml` **automatically**. Us
 | `db` | publish `127.0.0.1:15432` to 5432, so your local tools can connect |
 | `adminer` | publish `127.0.0.1:8081` to its port 8080 |
 
-A service in the override file only needs the keys that **add** something. For example, to publish the web port:
-
-```yaml
-services:
-  web:
-    ports:
-      - "127.0.0.1:8080:80"
-```
+Notice that each service in the override file lists only the keys that **add** something: a service with the same name in `compose.yaml` is merged with it. Compare `docker compose config` with and without that file (`docker compose -f compose.yaml config` ignores it).
 
 Start the stack and use it:
 
@@ -246,22 +266,24 @@ The lead walks back from the release meeting: *"Good news: your stack runs on ev
 
 <p align="center"><img src="assets/divider.svg" alt="" width="100%"></p>
 
-## Part 5 - Production: `compose.prod.yaml`
+## Part 5 - Production: `compose.prod.yaml` (provided)
 
-Production does not use the override file; you name the files explicitly:
+Production does not use the override file; you name the files explicitly. The file is already written: read it, run it and compare it with the development one.
 
 ```bash
 docker compose -f compose.yaml -f compose.prod.yaml up -d --wait
 ```
 
-| Requirement |
-|-------------|
-| Only `web` publishes a port (80 inside, 8080 outside is fine for this lab) |
-| `restart: always` on the core services |
-| Memory limits on `api`, `worker` and `db` (and CPU limits on `api` and `worker`) |
-| No debug logging |
+What it does (and what `./verify.sh` checks):
 
-Compare what Compose sees: `docker compose config` and `docker compose -f compose.yaml -f compose.prod.yaml config`.
+| Setting | Where |
+|---------|-------|
+| Only `web` publishes a port | `ports:` on `web` only |
+| `restart: always` on the core services | every core service |
+| Memory limits on `api`, `worker` and `db`, CPU limits on `api` and `worker` | `mem_limit`, `cpus` |
+| No debug logging | the override is simply **not loaded** |
+
+Compare what Compose sees: `docker compose config` and `docker compose -f compose.yaml -f compose.prod.yaml config`. Which ports are published in each? Which `LOG_LEVEL` does the API get?
 
 > [!NOTE]
 > **Think** The override file adds ports to a *list*. Why can the production file not simply "remove" a port that the override added? (Recent Compose versions have a `!reset` tag, but not loading the override at all is simpler and safer.) What does that tell you about why prod should not load the override file?
@@ -288,7 +310,7 @@ Is your poll still there? Then, only when you really mean it: `docker compose do
 ./verify.sh
 ```
 
-It checks your three files (about 25 static checks), starts the stack from nothing, tests isolation, a vote end to end, both profiles, `down` versus data, and finally production mode. Fix what is red and run it again until it ends with **ALL CHECKS PASSED**.
+It checks your three files (about 25 static checks; the two provided files already pass them, as long as `compose.yaml` is right), starts the stack from nothing, tests isolation, a vote end to end, both profiles, `down` versus data, and finally production mode. Fix what is red and run it again until it ends with **ALL CHECKS PASSED**.
 
 > [!TIP]
 > **Stuck?** `docker compose config` tells you exactly what Compose understood, including mistakes in indentation. Health check commands run **inside** the container: use tools that exist there. In YAML, `<<: *anchor` merges a mapping, and keys you write next to it win.
@@ -329,13 +351,13 @@ Answer the questions in `SUBMISSION.md` in **your fork** (paste output in code b
 **Files to commit**
 
 - `compose.yaml`: the base stack
-- `compose.override.yaml`: development settings
-- `compose.prod.yaml`: production settings
+- `compose.override.yaml`: development settings (provided, keep it in your fork)
+- `compose.prod.yaml`: production settings (provided, keep it in your fork)
 
 **Questions to answer**
 
 1. Compare your `compose.yaml` to the `stack.sh` you wrote last time. What did Compose do for you that the script did by hand? What does running `docker compose up -d` a second time do when nothing changed, and when you changed one service?
-2. You tried `depends_on` without `condition: service_healthy`. Paste the status codes your probe loop printed in the first seconds and the API log lines from while PostgreSQL was starting. Why does "started" not mean "ready", and what does `up -d --wait` give a pipeline?
+2. What does `condition: service_healthy` give you that plain `depends_on` does not? Describe what a user would see in the first seconds after `docker compose up -d` if the API starts before PostgreSQL is ready (if you ran the optional experiment, paste your probe output and the API log lines from while PostgreSQL was starting). Why does "started" not mean "ready", and what does `up -d --wait` give a pipeline?
 3. For each of your five health checks: the command, and why that command is a good test of that service. What do `interval`, `timeout`, `retries` and `start_period` do, and what would go wrong with `start_period` too short?
 4. Why do `adminer` and `seed` live under profiles? Paste the output of `docker compose ps` with and without `--profile tools`. What is the difference between `docker compose run --rm seed` and a service that is always up?
 5. Paste the part of `docker compose config` (dev) and `docker compose -f compose.yaml -f compose.prod.yaml config` (prod) that differs for the `db` service. Why must production not publish the database port? What happens when two files define the same list key (`ports`) and when they define the same scalar key (`restart`)?

@@ -5,8 +5,8 @@ Fork URL: <!-- paste the URL of your fork here -->
 ## Files to commit
 
 - [ ] `compose.yaml`: the base stack
-- [ ] `compose.override.yaml`: development settings
-- [ ] `compose.prod.yaml`: production settings
+- [ ] `compose.override.yaml`: development settings (provided, keep it in your fork)
+- [ ] `compose.prod.yaml`: production settings (provided, keep it in your fork)
 
 ## Questions
 
@@ -18,7 +18,7 @@ Answer in your own words. Where a question asks for output, paste it in a code b
 
 <!-- replace this line with your answer -->
 
-### Q2. You tried `depends_on` without `condition: service_healthy`. Paste the status codes your probe loop printed in the first seconds and the API log lines from while PostgreSQL was starting. Why does "started" not mean "ready", and what does `up -d --wait` give a pipeline?
+### Q2. What does `condition: service_healthy` give you that plain `depends_on` does not? Describe what a user would see in the first seconds after `docker compose up -d` if the API starts before PostgreSQL is ready (if you ran the optional experiment, paste your probe output and the API log lines from while PostgreSQL was starting). Why does "started" not mean "ready", and what does `up -d --wait` give a pipeline?
 
 **Your answer:**
 

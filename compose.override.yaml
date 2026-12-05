@@ -1,2 +1,18 @@
-# YOUR FILE. Development settings. Docker Compose loads this file automatically next to compose.yaml.
-services: {}
+# PROVIDED (read it, you will run it): development settings.
+# Docker Compose loads this file AUTOMATICALLY next to compose.yaml, so `docker compose up` gives developers
+# ports and debug logs. Only keys that ADD or CHANGE something are written here; everything else comes from compose.yaml.
+services:
+  web:
+    ports:
+      - "127.0.0.1:8080:80"        # the site, on your machine only (127.0.0.1), not on the office wifi
+  api:
+    ports:
+      - "127.0.0.1:8000:8000"      # the API, for curl and the /docs page
+    environment:
+      LOG_LEVEL: debug             # developers want to see everything
+  db:
+    ports:
+      - "127.0.0.1:15432:5432"     # so a local tool can connect; 15432 because 5432 is often taken
+  adminer:
+    ports:
+      - "127.0.0.1:8081:8080"      # the database web UI (only runs with --profile tools)

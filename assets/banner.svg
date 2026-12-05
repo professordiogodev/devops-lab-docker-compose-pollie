@@ -8,8 +8,8 @@
 <text x="48" y="190" font-size="15" fill="#e2e8f0" opacity=".92" font-family="Segoe UI,Helvetica,Arial,sans-serif">Last lab you built Pollie with a 25-line shell script. Replace it with</text>
 <text x="48" y="212" font-size="15" fill="#e2e8f0" opacity=".92" font-family="Segoe UI,Helvetica,Arial,sans-serif">a Compose file that waits for the database, hides it from the world,</text>
 <text x="48" y="234" font-size="15" fill="#e2e8f0" opacity=".92" font-family="Segoe UI,Helvetica,Arial,sans-serif">ships a debug mode for developers and a hardened one for production.</text>
-<rect x="48" y="266" width="114" height="32" rx="16" fill="#ffffff" fill-opacity=".14" stroke="#fb923c" stroke-opacity=".7"/><text x="62" y="287" font-size="14" fill="#ffffff" font-family="Segoe UI,Helvetica,Arial,sans-serif">90-105 min</text>
-<rect x="174" y="266" width="114" height="32" rx="16" fill="#ffffff" fill-opacity=".14" stroke="#fb923c" stroke-opacity=".7"/><text x="188" y="287" font-size="14" fill="#ffffff" font-family="Segoe UI,Helvetica,Arial,sans-serif">Cost: free</text>
+<rect x="48" y="266" width="105" height="32" rx="16" fill="#ffffff" fill-opacity=".14" stroke="#fb923c" stroke-opacity=".7"/><text x="62" y="287" font-size="14" fill="#ffffff" font-family="Segoe UI,Helvetica,Arial,sans-serif">60-75 min</text>
+<rect x="165" y="266" width="114" height="32" rx="16" fill="#ffffff" fill-opacity=".14" stroke="#fb923c" stroke-opacity=".7"/><text x="179" y="287" font-size="14" fill="#ffffff" font-family="Segoe UI,Helvetica,Arial,sans-serif">Cost: free</text>
 <g transform="translate(750,62)">
 <rect x="20" y="60" width="56" height="46" rx="4" fill="#fb923c" opacity="0"><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.2;.85;1" dur="6s" begin="-3.0s" repeatCount="indefinite"/><animateTransform attributeName="transform" type="translate" values="0,-30;0,0;0,0;0,0" keyTimes="0;.2;.85;1" dur="6s" begin="-3.0s" repeatCount="indefinite"/></rect>
 <path d="M30 66 v34 M42 66 v34 M54 66 v34 M66 66 v34" stroke="#0b1220" stroke-opacity=".25" stroke-width="2"/>

@@ -1,2 +1,22 @@
-# YOUR FILE. Production settings. Used explicitly:  docker compose -f compose.yaml -f compose.prod.yaml up -d
-services: {}
+# PROVIDED (read it, you will run it): production settings.
+# Production does NOT load compose.override.yaml: you name the files explicitly:
+#   docker compose -f compose.yaml -f compose.prod.yaml up -d --wait
+# So: no debug logging, ONE published port, restart always, and limits so one leak cannot eat the server.
+services:
+  web:
+    ports:
+      - "8080:80"                  # the only published port (80 inside, 8080 outside for this lab)
+    restart: always
+  api:
+    restart: always
+    mem_limit: 256m
+    cpus: 0.5
+  worker:
+    restart: always
+    mem_limit: 128m
+    cpus: 0.25
+  db:
+    restart: always
+    mem_limit: 512m                # note: no "ports:" for db and redis, so nothing is published
+  redis:
+    restart: always
