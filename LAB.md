@@ -86,6 +86,76 @@ docker compose ps
 docker compose logs -f worker
 ```
 
+<details>
+<summary>Show a skeleton with the <code>db</code> and <code>api</code> services written (you write the rest the same way)</summary>
+
+Everything under `x-...` is a reusable block (an *anchor*, `&name`); `*name` pastes it, and `<<: *name` merges it into a service, where keys you write next to it win. The `${...}` values come from `.env`. This part is valid Compose (`docker compose config` accepts it); the gaps are listed under it.
+
+```yaml
+name: pollie
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+x-pollie: &pollie                       # the settings the api and the worker share
+  image: ${POLLIE_IMAGE}
+  build:
+    context: ./pollie
+    dockerfile: ../base/Dockerfile      # relative to the context
+  restart: unless-stopped
+  logging: *logging
+  environment:
+    DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@db:5432/pollie
+    REDIS_URL: redis://redis:6379
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: pollie
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [backend]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d pollie"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+
+  api:
+    <<: *pollie
+    networks: [frontend, backend]
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/healthz')"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # GAP 1: redis (image redis:7-alpine, backend, healthcheck: redis-cli ping, restart, logging)
+  # GAP 2: worker (<<: *pollie, command python -m pollie.worker, backend only, depends on db and redis,
+  #                its own healthcheck: the worker answers /healthz on port 9100)
+  # GAP 3: web (nginx:alpine, frontend, the two read-only mounts from last lab, depends on api being healthy,
+  #             a healthcheck, e.g. wget -qO- http://localhost/ )
+  # GAP 4: adminer (profiles: [tools]) and seed (profiles: [seed], image curlimages/curl, runs seed/seed.sh)
+
+networks:
+  frontend:
+  backend:
+
+volumes:
+  pgdata:
+```
+
+</details>
+
 > **Checkpoint** `docker compose up -d --wait` ends with every container `Healthy`, and (after Part 4) `http://localhost:8080` shows Pollie.
 
 ---
@@ -121,6 +191,15 @@ Compose merges `compose.override.yaml` into `compose.yaml` **automatically**. Us
 | `api` | publish `127.0.0.1:8000`, and `LOG_LEVEL=debug` |
 | `db` | publish `127.0.0.1:15432` to 5432, so your local tools can connect |
 | `adminer` | publish `127.0.0.1:8081` to its port 8080 |
+
+A service in the override file only needs the keys that **add** something. For example, to publish the web port:
+
+```yaml
+services:
+  web:
+    ports:
+      - "127.0.0.1:8080:80"
+```
 
 Start the stack and use it:
 
