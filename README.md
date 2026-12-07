@@ -61,6 +61,8 @@ Fork this repository, clone your fork, and run:
 ./setup.sh
 ```
 
+Run it **without** `sudo`.
+
 You get the Pollie source in `./pollie`, a `base/Dockerfile` that builds the image for the API and the worker, `nginx.conf` for the web service, `seed/seed.sh` (creates three sample polls through the API), a `.env` with the settings, and three Compose files: **`compose.yaml` is empty and is yours to write** (that is the work of this lab); `compose.override.yaml` (development) and `compose.prod.yaml` (production) are **already written for you**: you read them, run them and explain them in Parts 4 and 5.
 
 <p align="center"><img src="assets/divider.svg" alt="" width="100%"></p>
